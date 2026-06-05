@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Image Audio Codec</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<style>
+body{
+    font-family:sans-serif;
+    padding:20px;
+}
+
+canvas{
+    border:1px solid black;
+    margin:10px 0;
+}
+
+button{
+    margin:5px;
+}
+</style>
+</head>
+<body>
+
+<h2>Image → Audio ZIP</h2>
+
+<input type="file" id="imgInput" accept="image/*">
+<br>
+
+<button onclick="encode()">Encode</button>
+
+<h3>Preview</h3>
+<canvas id="preview"></canvas>
+
+<hr>
+
+<h2>ZIP → Image</h2>
+
+<input type="file" id="zipInput" accept=".zip">
+<br>
+
+<button onclick="decode()">Reconstruct</button>
+
+<h3>Reconstructed</h3>
+<canvas id="output"></canvas>
+
+<script>
+
+const SAMPLE_RATE = 44100;
+const HEADER_DURATION = 0.5;
+
+const TONES = {
+    R:400,
+    G:500,
+    B:600
+};
+
+let imageData = null;
+let width = 0;
+let height = 0;
+
+function tone(freq){
+
+    const len = SAMPLE_RATE * HEADER_DURATION;
+
+    const arr = new Float32Array(len);
+
+    for(let i=0;i<len;i++){
+
+        arr[i] =
+            0.8 *
+            Math.sin(
+                2*Math.PI*freq*i/SAMPLE_RATE
+            );
+    }
+
+    return arr;
+}
+
+function floatToWav(samples){
+
+    const buffer =
+        new ArrayBuffer(
+            44 + samples.length*2
+        );
+
+    const view =
+        new DataView(buffer);
+
+    function writeString(offset,str){
+        for(let i=0;i<str.length;i++){
+            view.setUint8(offset+i,str.charCodeAt(i));
+        }
+    }
+
+    writeString(0,"RIFF");
+    view.setUint32(4,36+samples.length*2,true);
+    writeString(8,"WAVE");
+
+    writeString(12,"fmt ");
+    view.setUint32(16,16,true);
+    view.setUint16(20,1,true);
+    view.setUint16(22,1,true);
+    view.setUint32(24,SAMPLE_RATE,true);
+    view.setUint32(28,SAMPLE_RATE*2,true);
+    view.setUint16(32,2,true);
+    view.setUint16(34,16,true);
+
+    writeString(36,"data");
+    view.setUint32(
+        40,
+        samples.length*2,
+        true
+    );
+
+    let offset = 44;
+
+    for(let s of samples){
+
+        s = Math.max(-1,Math.min(1,s));
+
+        view.setInt16(
+            offset,
+            s*32767,
+            true
+        );
+
+        offset += 2;
+    }
+
+    return buffer;
+}
+
+document
+.getElementById("imgInput")
+.addEventListener("change", e=>{
+
+    const file = e.target.files[0];
+
+    if(!file) return;
+
+    const img = new Image();
+
+    img.onload = ()=>{
+
+        width = img.width;
+        height = img.height;
+
+        const canvas =
+            document.getElementById("preview");
+
+        canvas.width = width;
+        canvas.height = height;
+
+        const ctx =
+            canvas.getContext("2d");
+
+        ctx.drawImage(img,0,0);
+
+        imageData =
+            ctx.getImageData(
+                0,0,width,height
+            );
+    };
+
+    img.src =
+        URL.createObjectURL(file);
+});
+
+async function encode(){
+
+    if(!imageData) return;
+
+    const zip = new JSZip();
+
+    zip.file(
+        "meta.txt",
+        `${width},${height}`
+    );
+
+    const data =
+        imageData.data;
+
+    const channels = {
+        R:[],
+        G:[],
+        B:[]
+    };
+
+    for(let i=0;i<data.length;i+=4){
+
+        channels.R.push(data[i]);
+        channels.G.push(data[i+1]);
+        channels.B.push(data[i+2]);
+    }
+
+    for(const c of ["R","G","B"]){
+
+        const payload =
+            channels[c].map(
+                x => (x/255)*2-1
+            );
+
+        const audio =
+            new Float32Array(
+                tone(TONES[c]).length +
+                payload.length
+            );
+
+        audio.set(
+            tone(TONES[c]),
+            0
+        );
+
+        audio.set(
+            payload,
+            tone(TONES[c]).length
+        );
+
+        zip.file(
+            `${c}.wav`,
+            floatToWav(audio)
+        );
+    }
+
+    const blob =
+        await zip.generateAsync({
+            type:"blob"
+        });
+
+    const a =
+        document.createElement("a");
+
+    a.href =
+        URL.createObjectURL(blob);
+
+    a.download =
+        "channels.zip";
+
+    a.click();
+}
+
+function readWav(arrayBuffer){
+
+    const view =
+        new DataView(arrayBuffer);
+
+    const sampleCount =
+        (arrayBuffer.byteLength-44)/2;
+
+    const out =
+        new Float32Array(sampleCount);
+
+    let offset = 44;
+
+    for(let i=0;i<sampleCount;i++){
+
+        out[i] =
+            view.getInt16(
+                offset,
+                true
+            ) / 32767;
+
+        offset += 2;
+    }
+
+    return out;
+}
+
+function detectChannel(samples){
+
+    const size =
+        SAMPLE_RATE *
+        HEADER_DURATION;
+
+    const header =
+        samples.slice(0,size);
+
+    let bestFreq = 0;
+    let bestMag = -1;
+
+    for(let freq=300;freq<=700;freq++){
+
+        let real = 0;
+        let imag = 0;
+
+        for(let i=0;i<header.length;i++){
+
+            const phase =
+                2*Math.PI*
+                freq*i/
+                SAMPLE_RATE;
+
+            real +=
+                header[i] *
+                Math.cos(phase);
+
+            imag -=
+                header[i] *
+                Math.sin(phase);
+        }
+
+        const mag =
+            real*real +
+            imag*imag;
+
+        if(mag > bestMag){
+
+            bestMag = mag;
+            bestFreq = freq;
+        }
+    }
+
+    if(Math.abs(bestFreq-400)<30)
+        return "R";
+
+    if(Math.abs(bestFreq-500)<30)
+        return "G";
+
+    if(Math.abs(bestFreq-600)<30)
+        return "B";
+
+    throw "Unknown channel";
+}
+
+async function decode(){
+
+    const file =
+        document
+        .getElementById("zipInput")
+        .files[0];
+
+    if(!file) return;
+
+    const zip =
+        await JSZip.loadAsync(file);
+
+    const meta =
+        await zip
+        .file("meta.txt")
+        .async("text");
+
+    const [w,h] =
+        meta.split(",")
+        .map(Number);
+
+    const channels = {};
+
+    for(const name in zip.files){
+
+        if(!name.endsWith(".wav"))
+            continue;
+
+        const buffer =
+            await zip
+            .file(name)
+            .async("arraybuffer");
+
+        const samples =
+            readWav(buffer);
+
+        const channel =
+            detectChannel(samples);
+
+        const payload =
+            samples.slice(
+                SAMPLE_RATE *
+                HEADER_DURATION
+            );
+
+        const values =
+            new Uint8Array(
+                w*h
+            );
+
+        for(let i=0;i<values.length;i++){
+
+            values[i] =
+                Math.max(
+                    0,
+                    Math.min(
+                        255,
+                        Math.round(
+                            ((payload[i]+1)/2)*255
+                        )
+                    )
+                );
+        }
+
+        channels[channel] =
+            values;
+    }
+
+    const canvas =
+        document.getElementById("output");
+
+    canvas.width = w;
+    canvas.height = h;
+
+    const ctx =
+        canvas.getContext("2d");
+
+    const img =
+        ctx.createImageData(w,h);
+
+    for(let i=0;i<w*h;i++){
+
+        img.data[i*4] =
+            channels.R[i];
+
+        img.data[i*4+1] =
+            channels.G[i];
+
+        img.data[i*4+2] =
+            channels.B[i];
+
+        img.data[i*4+3] =
+            255;
+    }
+
+    ctx.putImageData(
+        img,
+        0,
+        0
+    );
+}
+
+</script>
+</body>
+</html>
