@@ -1,53 +1,251 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Image Audio Codec</title>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
 <style>
-body{
-    font-family:sans-serif;
-    padding:20px;
-}
+    :root {
+        --bg-color: #0f172a;
+        --card-bg: #1e293b;
+        --text-color: #f8fafc;
+        --text-muted: #94a3b8;
+        --accent-color: #38bdf8;
+        --accent-hover: #0ea5e9;
+        --border-color: #334155;
+    }
 
-canvas{
-    border:1px solid black;
-    margin:10px 0;
-}
+    * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+    }
 
-button{
-    margin:5px;
-}
+    body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background-color: var(--bg-color);
+        color: var(--text-color);
+        padding: 40px 20px;
+        line-height: 1.5;
+    }
+
+    .container {
+        max-width: 1100px;
+        margin: 0 auto;
+    }
+
+    header {
+        text-align: center;
+        margin-bottom: 40px;
+    }
+
+    header h1 {
+        font-size: 2.5rem;
+        font-weight: 800;
+        letter-spacing: -0.05em;
+        background: linear-gradient(to right, #38bdf8, #818cf8);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin-bottom: 10px;
+    }
+
+    header p {
+        color: var(--text-muted);
+        font-size: 1.1rem;
+    }
+
+    .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+        gap: 30px;
+    }
+
+    @media (max-width: 500px) {
+        .grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .card {
+        background-color: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 16px;
+        padding: 30px;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+    }
+
+    .card h2 {
+        font-size: 1.5rem;
+        font-weight: 600;
+        margin-bottom: 20px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .form-group {
+        margin-bottom: 20px;
+    }
+
+    /* Styled Custom File Input */
+    .file-dropzone {
+        position: relative;
+        border: 2px dashed var(--border-color);
+        border-radius: 10px;
+        padding: 20px;
+        text-align: center;
+        cursor: pointer;
+        transition: border-color 0.2s;
+    }
+
+    .file-dropzone:hover {
+        border-color: var(--accent-color);
+    }
+
+    .file-dropzone input[type="file"] {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+    .file-label {
+        color: var(--text-muted);
+        font-size: 0.95rem;
+    }
+
+    .file-label strong {
+        color: var(--accent-color);
+    }
+
+    /* Styled Button */
+    button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background-color: var(--accent-color);
+        color: #0f172a;
+        font-weight: 600;
+        font-size: 1rem;
+        border: none;
+        border-radius: 10px;
+        padding: 12px 24px;
+        cursor: pointer;
+        transition: background-color 0.2s, transform 0.1s;
+        width: 100%;
+    }
+
+    button:hover {
+        background-color: var(--accent-hover);
+    }
+
+    button:active {
+        transform: scale(0.98);
+    }
+
+    /* Preview Sections */
+    .preview-container {
+        margin-top: 25px;
+        border-top: 1px solid var(--border-color);
+        padding-top: 20px;
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .preview-container h3 {
+        font-size: 1rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-muted);
+        margin-bottom: 15px;
+    }
+
+    .canvas-wrapper {
+        background-color: rgba(0, 0, 0, 0.2);
+        border-radius: 8px;
+        padding: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 200px;
+        border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    canvas {
+        max-width: 100%;
+        max-height: 400px;
+        height: auto;
+        display: block;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        border-radius: 4px;
+    }
 </style>
 </head>
 <body>
 
-<h2>Image → Audio ZIP</h2>
+<div class="container">
+    <header>
+        <h1>Image ⇄ Audio Codec</h1>
+        <p>Encode images into frequencies inside a ZIP archive, or reconstruct them back.</p>
+    </header>
 
-<input type="file" id="imgInput" accept="image/*">
-<br>
+    <div class="grid">
+        <div class="card">
+            <h2><span>📷</span> Image → Audio ZIP</h2>
+            
+            <div class="form-group">
+                <div class="file-dropzone">
+                    <input type="file" id="imgInput" accept="image/*">
+                    <div class="file-label" id="imgLabel">
+                        💥 <strong>Choose an image</strong> or drag it here
+                    </div>
+                </div>
+            </div>
 
-<button onclick="encode()">Encode</button>
+            <button onclick="encode()">Encode & Download ZIP</button>
 
-<h3>Preview</h3>
-<canvas id="preview"></canvas>
+            <div class="preview-container">
+                <h3>Source Preview</h3>
+                <div class="canvas-wrapper">
+                    <canvas id="preview"></canvas>
+                </div>
+            </div>
+        </div>
 
-<hr>
+        <div class="card">
+            <h2><span>🎵</span> ZIP → Image</h2>
+            
+            <div class="form-group">
+                <div class="file-dropzone">
+                    <input type="file" id="zipInput" accept=".zip">
+                    <div class="file-label" id="zipLabel">
+                        📦 <strong>Choose a ZIP file</strong> or drag it here
+                    </div>
+                </div>
+            </div>
 
-<h2>ZIP → Image</h2>
+            <button onclick="decode()">Reconstruct Image</button>
 
-<input type="file" id="zipInput" accept=".zip">
-<br>
-
-<button onclick="decode()">Reconstruct</button>
-
-<h3>Reconstructed</h3>
-<canvas id="output"></canvas>
+            <div class="preview-container">
+                <h3>Reconstructed Output</h3>
+                <div class="canvas-wrapper">
+                    <canvas id="output"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
 <script>
-
 const SAMPLE_RATE = 44100;
 const HEADER_DURATION = 0.5;
 
@@ -62,32 +260,17 @@ let width = 0;
 let height = 0;
 
 function tone(freq){
-
     const len = SAMPLE_RATE * HEADER_DURATION;
-
     const arr = new Float32Array(len);
-
     for(let i=0;i<len;i++){
-
-        arr[i] =
-            0.8 *
-            Math.sin(
-                2*Math.PI*freq*i/SAMPLE_RATE
-            );
+        arr[i] = 0.8 * Math.sin(2*Math.PI*freq*i/SAMPLE_RATE);
     }
-
     return arr;
 }
 
 function floatToWav(samples){
-
-    const buffer =
-        new ArrayBuffer(
-            44 + samples.length*2
-        );
-
-    const view =
-        new DataView(buffer);
+    const buffer = new ArrayBuffer(44 + samples.length*2);
+    const view = new DataView(buffer);
 
     function writeString(offset,str){
         for(let i=0;i<str.length;i++){
@@ -98,7 +281,6 @@ function floatToWav(samples){
     writeString(0,"RIFF");
     view.setUint32(4,36+samples.length*2,true);
     writeString(8,"WAVE");
-
     writeString(12,"fmt ");
     view.setUint32(16,16,true);
     view.setUint16(20,1,true);
@@ -107,326 +289,161 @@ function floatToWav(samples){
     view.setUint32(28,SAMPLE_RATE*2,true);
     view.setUint16(32,2,true);
     view.setUint16(34,16,true);
-
     writeString(36,"data");
-    view.setUint32(
-        40,
-        samples.length*2,
-        true
-    );
+    view.setUint32(40,samples.length*2,true);
 
     let offset = 44;
-
     for(let s of samples){
-
         s = Math.max(-1,Math.min(1,s));
-
-        view.setInt16(
-            offset,
-            s*32767,
-            true
-        );
-
+        view.setInt16(offset,s*32767,true);
         offset += 2;
     }
-
     return buffer;
 }
 
-document
-.getElementById("imgInput")
-.addEventListener("change", e=>{
-
+// UI updates for selected file names
+document.getElementById("imgInput").addEventListener("change", e=>{
     const file = e.target.files[0];
-
     if(!file) return;
+    
+    document.getElementById("imgLabel").innerHTML = `Selected: <strong>${file.name}</strong>`;
 
     const img = new Image();
-
     img.onload = ()=>{
-
         width = img.width;
         height = img.height;
-
-        const canvas =
-            document.getElementById("preview");
-
+        const canvas = document.getElementById("preview");
         canvas.width = width;
         canvas.height = height;
-
-        const ctx =
-            canvas.getContext("2d");
-
+        const ctx = canvas.getContext("2d");
         ctx.drawImage(img,0,0);
-
-        imageData =
-            ctx.getImageData(
-                0,0,width,height
-            );
+        imageData = ctx.getImageData(0,0,width,height);
     };
+    img.src = URL.createObjectURL(file);
+});
 
-    img.src =
-        URL.createObjectURL(file);
+document.getElementById("zipInput").addEventListener("change", e=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    document.getElementById("zipLabel").innerHTML = `Selected: <strong>${file.name}</strong>`;
 });
 
 async function encode(){
-
     if(!imageData) return;
 
     const zip = new JSZip();
+    zip.file("meta.txt",`${width},${height}`);
 
-    zip.file(
-        "meta.txt",
-        `${width},${height}`
-    );
-
-    const data =
-        imageData.data;
-
-    const channels = {
-        R:[],
-        G:[],
-        B:[]
-    };
+    const data = imageData.data;
+    const channels = { R:[], G:[], B:[] };
 
     for(let i=0;i<data.length;i+=4){
-
         channels.R.push(data[i]);
         channels.G.push(data[i+1]);
         channels.B.push(data[i+2]);
     }
 
     for(const c of ["R","G","B"]){
+        const payload = channels[c].map(x => (x/255)*2-1);
+        const audio = new Float32Array(tone(TONES[c]).length + payload.length);
 
-        const payload =
-            channels[c].map(
-                x => (x/255)*2-1
-            );
+        audio.set(tone(TONES[c]),0);
+        audio.set(payload,tone(TONES[c]).length);
 
-        const audio =
-            new Float32Array(
-                tone(TONES[c]).length +
-                payload.length
-            );
-
-        audio.set(
-            tone(TONES[c]),
-            0
-        );
-
-        audio.set(
-            payload,
-            tone(TONES[c]).length
-        );
-
-        zip.file(
-            `${c}.wav`,
-            floatToWav(audio)
-        );
+        zip.file(`${c}.wav`,floatToWav(audio));
     }
 
-    const blob =
-        await zip.generateAsync({
-            type:"blob"
-        });
-
-    const a =
-        document.createElement("a");
-
-    a.href =
-        URL.createObjectURL(blob);
-
-    a.download =
-        "channels.zip";
-
+    const blob = await zip.generateAsync({type:"blob"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "channels.zip";
     a.click();
 }
 
 function readWav(arrayBuffer){
-
-    const view =
-        new DataView(arrayBuffer);
-
-    const sampleCount =
-        (arrayBuffer.byteLength-44)/2;
-
-    const out =
-        new Float32Array(sampleCount);
+    const view = new DataView(arrayBuffer);
+    const sampleCount = (arrayBuffer.byteLength-44)/2;
+    const out = new Float32Array(sampleCount);
 
     let offset = 44;
-
     for(let i=0;i<sampleCount;i++){
-
-        out[i] =
-            view.getInt16(
-                offset,
-                true
-            ) / 32767;
-
+        out[i] = view.getInt16(offset,true) / 32767;
         offset += 2;
     }
-
     return out;
 }
 
 function detectChannel(samples){
-
-    const size =
-        SAMPLE_RATE *
-        HEADER_DURATION;
-
-    const header =
-        samples.slice(0,size);
+    const size = SAMPLE_RATE * HEADER_DURATION;
+    const header = samples.slice(0,size);
 
     let bestFreq = 0;
     let bestMag = -1;
 
     for(let freq=300;freq<=700;freq++){
-
         let real = 0;
         let imag = 0;
 
         for(let i=0;i<header.length;i++){
-
-            const phase =
-                2*Math.PI*
-                freq*i/
-                SAMPLE_RATE;
-
-            real +=
-                header[i] *
-                Math.cos(phase);
-
-            imag -=
-                header[i] *
-                Math.sin(phase);
+            const phase = 2*Math.PI*freq*i/SAMPLE_RATE;
+            real += header[i] * Math.cos(phase);
+            imag -= header[i] * Math.sin(phase);
         }
 
-        const mag =
-            real*real +
-            imag*imag;
-
+        const mag = real*real + imag*imag;
         if(mag > bestMag){
-
             bestMag = mag;
             bestFreq = freq;
         }
     }
 
-    if(Math.abs(bestFreq-400)<30)
-        return "R";
-
-    if(Math.abs(bestFreq-500)<30)
-        return "G";
-
-    if(Math.abs(bestFreq-600)<30)
-        return "B";
+    if(Math.abs(bestFreq-400)<30) return "R";
+    if(Math.abs(bestFreq-500)<30) return "G";
+    if(Math.abs(bestFreq-600)<30) return "B";
 
     throw "Unknown channel";
 }
 
 async function decode(){
-
-    const file =
-        document
-        .getElementById("zipInput")
-        .files[0];
-
+    const file = document.getElementById("zipInput").files[0];
     if(!file) return;
 
-    const zip =
-        await JSZip.loadAsync(file);
-
-    const meta =
-        await zip
-        .file("meta.txt")
-        .async("text");
-
-    const [w,h] =
-        meta.split(",")
-        .map(Number);
+    const zip = await JSZip.loadAsync(file);
+    const meta = await zip.file("meta.txt").async("text");
+    const [w,h] = meta.split(",").map(Number);
 
     const channels = {};
 
     for(const name in zip.files){
+        if(!name.endsWith(".wav")) continue;
 
-        if(!name.endsWith(".wav"))
-            continue;
-
-        const buffer =
-            await zip
-            .file(name)
-            .async("arraybuffer");
-
-        const samples =
-            readWav(buffer);
-
-        const channel =
-            detectChannel(samples);
-
-        const payload =
-            samples.slice(
-                SAMPLE_RATE *
-                HEADER_DURATION
-            );
-
-        const values =
-            new Uint8Array(
-                w*h
-            );
+        const buffer = await zip.file(name).async("arraybuffer");
+        const samples = readWav(buffer);
+        const channel = detectChannel(samples);
+        const payload = samples.slice(SAMPLE_RATE * HEADER_DURATION);
+        const values = new Uint8Array(w*h);
 
         for(let i=0;i<values.length;i++){
-
-            values[i] =
-                Math.max(
-                    0,
-                    Math.min(
-                        255,
-                        Math.round(
-                            ((payload[i]+1)/2)*255
-                        )
-                    )
-                );
+            values[i] = Math.max(0,Math.min(255,Math.round(((payload[i]+1)/2)*255)));
         }
-
-        channels[channel] =
-            values;
+        channels[channel] = values;
     }
 
-    const canvas =
-        document.getElementById("output");
-
+    const canvas = document.getElementById("output");
     canvas.width = w;
     canvas.height = h;
-
-    const ctx =
-        canvas.getContext("2d");
-
-    const img =
-        ctx.createImageData(w,h);
+    const ctx = canvas.getContext("2d");
+    const img = ctx.createImageData(w,h);
 
     for(let i=0;i<w*h;i++){
-
-        img.data[i*4] =
-            channels.R[i];
-
-        img.data[i*4+1] =
-            channels.G[i];
-
-        img.data[i*4+2] =
-            channels.B[i];
-
-        img.data[i*4+3] =
-            255;
+        img.data[i*4] = channels.R[i];
+        img.data[i*4+1] = channels.G[i];
+        img.data[i*4+2] = channels.B[i];
+        img.data[i*4+3] = 255;
     }
 
-    ctx.putImageData(
-        img,
-        0,
-        0
-    );
+    ctx.putImageData(img,0,0);
 }
-
 </script>
 </body>
 </html>
